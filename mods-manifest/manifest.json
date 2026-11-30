@@ -197,9 +197,9 @@
       "sha256": "3f0e6c276dde5cd6390e9c14bc4c283e4043f25d812c1f5ecc36b7b2f61642b5"
     },
     {
-      "name": "webgui-fabric-2.0.0+mc1.21.1.jar",
-      "url": "https://github.com/v9crf8tyfv-coder/EmeriaLauncher/releases/download/mods/webgui-fabric-2.0.0%2Bmc1.21.1.jar",
-      "sha256": "87e817edf6c4bf6d9f551385a0b33316b207f54dcb5f89b595826b30c5541d55"
+      "name": "webgui-fabric-2.0.1+mc1.21.1.jar",
+      "url": "https://cdn.modrinth.com/data/tDw1xQja/versions/jl2sezMj/webgui-fabric-2.0.1%2Bmc1.21.1.jar",
+      "sha256": "cd835103705243798c0109d335829ca96e81723ec81957158ee6fe6a4e2d2426"
     },
     {
       "name": "jei-1.21.1-fabric-19.64.0.455.jar",
