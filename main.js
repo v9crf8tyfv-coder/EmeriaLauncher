@@ -55,6 +55,61 @@ const DISCORD_APP_ID = '1547631011469463603';
 const MC_VERSION = '1.21.1';
 const MC_ROOT = path.join(app.getPath('appData'), '.emeria');
 
+// ===== Réparation du runtime Chromium/JCEF du mod WebGUI =====
+// WebGUI télécharge un moteur Chromium (~200 Mo) et l'installe dans un dossier runtime, marqué
+// « fini » par un fichier .wmc-complete. Si le téléchargement est coupé (connexion lente, antivirus
+// Windows qui scanne), le dossier reste SANS marqueur et la reprise échoue en boucle (HTTP 416) :
+//   « the browser engine did not start — web GUI will not work »
+// -> interfaces web mortes (écran de déco/market/cosmétique) ET lancements très lents (re-essais).
+// On supprime AVANT le lancement UNIQUEMENT ces dossiers cassés (jamais une install saine), pour
+// qu'un prochain lancement retélécharge proprement, une seule fois. Aucun impact pour les joueurs OK.
+// Arborescence : <runtimeRoot>/<cefVersion>/<platform>/.wmc-complete
+function wmcRuntimeRoot() {
+  const env = process.env.WMC_RUNTIME_DIR;
+  if (env && env.trim()) return env.trim();
+  if (process.platform === 'win32') {
+    return path.join(process.env.LOCALAPPDATA || os.homedir(), 'wmc', 'runtime');
+  }
+  return path.join(os.homedir(), '.wmc', 'runtime');
+}
+function wmcSubDirs(d) {
+  try {
+    return fs.readdirSync(d, { withFileTypes: true })
+      .filter((e) => e.isDirectory())
+      .map((e) => e.name);
+  } catch {
+    return [];
+  }
+}
+function repairWmcRuntime() {
+  try {
+    const root = wmcRuntimeRoot();
+    if (!fs.existsSync(root)) return;
+    for (const cefVer of wmcSubDirs(root)) {
+      const cefPath = path.join(root, cefVer);
+      const platforms = wmcSubDirs(cefPath);
+      let anyComplete = false;
+      for (const plat of platforms) {
+        const platPath = path.join(cefPath, plat);
+        if (fs.existsSync(path.join(platPath, '.wmc-complete'))) { anyComplete = true; continue; }
+        // dossier présent mais sans marqueur = téléchargement/extraction interrompu -> on nettoie
+        let hasContent = false;
+        try { hasContent = fs.readdirSync(platPath).length > 0; } catch {}
+        if (hasContent) {
+          fs.rmSync(platPath, { recursive: true, force: true });
+          logger.log('wmc: runtime cassé supprimé -> ' + cefVer + '/' + plat);
+        }
+      }
+      // version devenue vide (aucune install saine) -> on retire le dossier de version
+      if (!anyComplete && wmcSubDirs(cefPath).length === 0) {
+        try { fs.rmSync(cefPath, { recursive: true, force: true }); } catch {}
+      }
+    }
+  } catch (e) {
+    logger.log('wmc repair ignoré: ' + (e && e.message));
+  }
+}
+
 // ===== Statut Discord selon le VANISH en jeu =====
 // Le mod EmeriaCore écrit emeria-presence.txt ("hidden" quand le joueur est vanish, sinon "ingame").
 // On le sonde : vanish -> on retire le statut Discord (le staff vanish n'est plus exposé « En jeu »).
@@ -594,6 +649,9 @@ ipcMain.handle('launch', async () => {
   );
   setShaderEnabled(MC_ROOT, store.get('shaderEnabled', true)); // toggle shaders
   logger.log('mods synced');
+
+  // Nettoie un moteur WebGUI à moitié téléchargé (évite les lancements bloqués / web GUI morte).
+  repairWmcRuntime();
 
   send('status', 'Téléchargement du jeu…');
   const launcher = new Client();
