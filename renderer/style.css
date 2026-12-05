@@ -572,6 +572,28 @@ input[type='range'] {
   opacity: 1;
 }
 
+/* Croix de fermeture en haut à droite du panneau */
+.sp-x {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 4;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 4px;
+  color: var(--muted);
+  cursor: pointer;
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.08), 0 2px 0 rgba(0, 0, 0, 0.25);
+  transition: color 0.14s, background 0.14s, transform 0.08s ease, box-shadow 0.08s ease;
+}
+.sp-x svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.3; stroke-linecap: round; }
+.sp-x:hover { color: var(--txt); background: rgba(255, 255, 255, 0.09); }
+.sp-x:active { transform: translateY(2px); box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.06), 0 0 0 rgba(0, 0, 0, 0.25); }
+
 /* --- Colonne gauche : navigation --- */
 .sp-nav {
   display: flex;
@@ -848,7 +870,15 @@ input[type='range'] {
   display: flex;
   flex-direction: column;
   gap: 5px;
+  max-height: 212px;
+  overflow-y: auto;
+  scrollbar-width: none;
 }
+.set-list::-webkit-scrollbar { width: 0; display: none; }
+/* Petit fondu en haut/bas quand la liste est scrollée (indique qu'il y a plus de mods). */
+.set-list.faded-top { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 18px); mask-image: linear-gradient(to bottom, transparent 0, #000 18px); }
+.set-list.faded-bottom { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent 100%); mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent 100%); }
+.set-list.faded-top.faded-bottom { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 18px, #000 calc(100% - 18px), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 18px, #000 calc(100% - 18px), transparent 100%); }
 .set-list .item {
   padding: 8px 11px;
   border-radius: 4px;

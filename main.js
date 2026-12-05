@@ -241,10 +241,10 @@ async function refreshDisplayMods() {
 
 function createWindow() {
   mainWindow = new BrowserWindow({
-    width: 900,
-    height: 560,
-    minWidth: 820,
-    minHeight: 520,
+    width: 1180,
+    height: 720,
+    minWidth: 1000,
+    minHeight: 640,
     resizable: true,
     maximizable: true,
     fullscreenable: true,
