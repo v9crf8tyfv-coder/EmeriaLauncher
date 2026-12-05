@@ -140,7 +140,16 @@ const SERVER_IP = `${SERVER.host}:${SERVER.port}`;
 const LOG_WEBHOOK = '';
 
 let mainWindow;
-let tray = null; // icône barre système (Windows)
+let tray = null; // icône barre système (Windows / Linux)
+let isQuiting = false; // vrai dès qu'on quitte pour de bon (laisse la fenêtre se fermer)
+
+// Ramène le launcher au premier plan (depuis le tray, le dock ou un 2e lancement).
+function showWindow() {
+  if (!mainWindow || mainWindow.isDestroyed()) return createWindow();
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+}
 let gameRunning = false; // une seule partie à la fois (empêche 2 comptes lancés en même temps)
 let winUpdatePending = false; // maj Win/Linux téléchargée mais en attente (joueur en jeu)
 let mcToken = null; // token pour minecraft-launcher-core
@@ -245,26 +254,29 @@ function createWindow() {
   });
   mainWindow.setMenuBarVisibility(false);
   mainWindow.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+  // « Garder en arrière-plan » : à la fermeture, on cache la fenêtre au lieu de quitter.
+  // Restauration : tray (Windows/Linux) ou clic sur l'icône du Dock (macOS, via 'activate').
+  mainWindow.on('close', (e) => {
+    if (isQuiting) return;
+    if (!store.get('keepBackground', false)) return;
+    e.preventDefault();
+    mainWindow.hide();
+  });
 }
 
-// Icône dans la barre système Windows (à côté de l'horloge). Clic = afficher le launcher.
+// Icône dans la barre système (Windows / Linux). Clic = afficher le launcher.
+// Sur macOS on ne met pas de tray : la restauration passe par l'icône du Dock ('activate').
 function createTray() {
-  if (process.platform !== 'win32' || tray) return;
+  if (process.platform === 'darwin' || tray) return;
   try {
     const img = nativeImage.createFromPath(path.join(__dirname, 'build', 'icon.png'));
     tray = new Tray(img.isEmpty() ? path.join(__dirname, 'build', 'icon.png') : img);
     tray.setToolTip('EmeriaMC');
-    const showWindow = () => {
-      if (!mainWindow || mainWindow.isDestroyed()) return createWindow();
-      if (mainWindow.isMinimized()) mainWindow.restore();
-      mainWindow.show();
-      mainWindow.focus();
-    };
     tray.setContextMenu(
       Menu.buildFromTemplate([
         { label: 'Ouvrir EmeriaMC', click: showWindow },
         { type: 'separator' },
-        { label: 'Quitter', click: () => app.quit() },
+        { label: 'Quitter', click: () => { isQuiting = true; app.quit(); } },
       ]),
     );
     tray.on('click', showWindow);
@@ -290,12 +302,15 @@ app.whenReady().then(() => {
 });
 app.on('window-all-closed', () => app.quit());
 app.on('activate', () => {
+  // macOS : clic sur l'icône du Dock -> on recrée ou on ré-affiche la fenêtre (mode arrière-plan).
   if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  else showWindow();
 });
 // Fermeture propre : on coupe tout ce qui garde le process vivant (RPC Discord, watcher de
 // présence). Filet de sécurité : si quelque chose traîne, on force la sortie après 1,5 s pour
 // éviter le « L'application ne répond pas » (surtout macOS).
 app.on('before-quit', () => {
+  isQuiting = true; // laisse la fenêtre se fermer même en mode « garder en arrière-plan »
   try { stopPresenceWatch(); } catch (e) {}
   try { discordRpc.stop(); } catch (e) {}
   const t = setTimeout(() => { try { app.exit(0); } catch (e) {} }, 1500);
@@ -542,6 +557,10 @@ ipcMain.handle('getSettings', () => {
     canUseBuild: canUseBuild(),               // onglet Build visible seulement pour le staff build autorisé
     optionalMods: visibleOptional(),          // mods togglables (Build/Com) visibles pour ce compte
     ip: SERVER_IP,
+    startup: getOpenAtLogin(),                // démarrage au lancement (état réel)
+    keepBackground: store.get('keepBackground', false), // réduire au lieu de quitter
+    platform: process.platform,               // darwin / win32 / linux (libellés adaptés côté UI)
+    gameDir: MC_ROOT,                         // dossier des fichiers du jeu
   };
 });
 ipcMain.handle('setShader', (_e, v) => store.set('shaderEnabled', !!v));
@@ -549,6 +568,47 @@ ipcMain.handle('setAxiom', (_e, v) => store.set('axiomEnabled', !!v));
 ipcMain.handle('setCom', (_e, v) => store.set('comEnabled', !!v));
 // Active/désactive un mod optionnel (Build/Com) par son id (case à cocher du launcher).
 ipcMain.handle('setOptional', (_e, id, v) => { if (id) setOptEnabled(String(id), !!v); });
+
+// ===== Démarrage au lancement (Mac/Windows natif ; Linux via fichier autostart) =====
+const AUTOSTART_DESKTOP = path.join(os.homedir(), '.config', 'autostart', 'emeriamc.desktop');
+function setOpenAtLogin(enabled) {
+  store.set('startup', !!enabled);
+  if (process.platform === 'linux') {
+    // Electron ne gère pas l'auto-démarrage sous Linux : on écrit/retire un .desktop d'autostart.
+    try {
+      if (enabled) {
+        fs.mkdirSync(path.dirname(AUTOSTART_DESKTOP), { recursive: true });
+        fs.writeFileSync(AUTOSTART_DESKTOP,
+          '[Desktop Entry]\nType=Application\nName=EmeriaMC\nExec=' + process.execPath +
+          '\nTerminal=false\nX-GNOME-Autostart-enabled=true\n');
+      } else if (fs.existsSync(AUTOSTART_DESKTOP)) {
+        fs.unlinkSync(AUTOSTART_DESKTOP);
+      }
+    } catch (e) { logger.log('setStartup linux error', e?.message || e); }
+    return;
+  }
+  try { app.setLoginItemSettings({ openAtLogin: !!enabled }); }
+  catch (e) { logger.log('setStartup error', e?.message || e); }
+}
+function getOpenAtLogin() {
+  if (process.platform === 'linux') return store.get('startup', false) && fs.existsSync(AUTOSTART_DESKTOP);
+  try { return app.getLoginItemSettings().openAtLogin; }
+  catch { return store.get('startup', false); }
+}
+ipcMain.handle('setStartup', (_e, v) => setOpenAtLogin(!!v));
+// Garder en arrière-plan (réduire au lieu de quitter) — comportement appliqué à la fermeture.
+ipcMain.handle('setBackground', (_e, v) => store.set('keepBackground', !!v));
+// Dossier des jeux : ouvre MC_ROOT dans l'explorateur de fichiers.
+ipcMain.handle('openGameFolder', () => shell.openPath(MC_ROOT));
+// Voir les logs : ouvre le latest.log du jeu s'il existe, sinon le dossier des logs.
+ipcMain.handle('openLogs', () => {
+  const latest = path.join(MC_ROOT, 'logs', 'latest.log');
+  return shell.openPath(fs.existsSync(latest) ? latest : path.join(MC_ROOT, 'logs'));
+});
+// Ouvre un lien externe (site, Discord) dans le navigateur système — https uniquement.
+ipcMain.handle('openLink', (_e, url) => {
+  if (typeof url === 'string' && /^https:\/\//i.test(url)) shell.openExternal(url);
+});
 // Bouton "Mettre à jour" (Mac non signé) : télécharge le bon installeur
 ipcMain.handle('downloadUpdate', async () => {
   if (process.platform === 'darwin') {

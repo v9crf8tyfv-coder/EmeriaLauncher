@@ -1,3 +1,32 @@
+/* --- Repli PREVIEW navigateur ---
+   Dans Electron, window.api existe TOUJOURS (fourni par preload) : ce bloc est ignoré.
+   Il ne sert qu'à ouvrir index.html dans un navigateur pour prévisualiser la DA. */
+if (!window.api) {
+  const S = {
+    ram: 6, maxRam: 16, totalRam: 16, ramAuto: true, autoRam: 6,
+    shaderEnabled: true, canUseCom: true, comEnabled: true, canUseBuild: true,
+    startup: false, keepBackground: true, platform: 'darwin',
+    gameDir: '/Users/toi/Library/Application Support/.emeria',
+    mods: [{ name: 'Sodium' }, { name: 'EmeriaCore' }, { name: 'Xaero Minimap' }, { name: 'Iris' }],
+    shaders: [{ name: 'Complementary Shaders' }, { name: 'BSL Shaders' }],
+    optionalMods: [
+      { id: 'b2', name: 'Axiom', category: 'build', enabled: false },
+      { id: 'c1', name: 'Caméra Studio', category: 'com', enabled: false },
+    ],
+  };
+  const noop = () => {};
+  window.api = {
+    getSettings: async () => S, setRam: noop, setRamAuto: async () => S.autoRam,
+    setShader: noop, setCom: noop, setOptional: noop, setStartup: noop, setBackground: noop,
+    openGameFolder: noop, openLogs: noop, openLink: noop, sendLogs: async () => 'reveal',
+    getVersion: async () => '0.3.4', login: async () => ({ name: 'Xtazzking' }), logout: async () => {},
+    launch: async () => {}, downloadUpdate: noop,
+    onSession: noop, onUpdateButton: noop, onStatus: noop, onProgress: noop,
+    onClosed: noop, onUpdate: noop, onUpdateInfo: noop,
+  };
+  window.__PREVIEW__ = true;
+}
+
 const loginBtn = document.getElementById('login');
 const loginLabel = document.getElementById('login-label');
 const headImg = document.getElementById('head');
@@ -20,11 +49,20 @@ const shaderToggle = document.getElementById('shader-toggle');
 const accountMenu = document.getElementById('account-menu');
 const logoutBtn = document.getElementById('logout-btn');
 const updateBtn = document.getElementById('update-btn');
-const catCom = document.getElementById('cat-com');
 const comToggle = document.getElementById('com-toggle');
-const catBuild = document.getElementById('cat-build');
 const buildMods = document.getElementById('build-mods');
 const comMods = document.getElementById('com-mods');
+const catStaff = document.getElementById('cat-staff');
+const staffBuildCard = document.getElementById('staff-build-card');
+const staffComCard = document.getElementById('staff-com-card');
+const startupToggle = document.getElementById('startup-toggle');
+const dockToggle = document.getElementById('dock-toggle');
+const dockLabel = document.getElementById('dock-label');
+const dockDesc = document.getElementById('dock-desc');
+const openGameBtn = document.getElementById('open-game');
+const openLogsBtn = document.getElementById('open-logs');
+const gameDirEl = document.getElementById('game-dir');
+const aboutVersion = document.getElementById('about-version');
 
 let connected = false;
 let currentName = '';      // pseudo MC connecté (pour vérifier le bypass staff en maintenance)
@@ -194,11 +232,27 @@ async function loadSettings() {
       : `RAM de ton PC : ${s.totalRam} Go · max allouable au jeu : ${s.maxRam} Go`;
   }
   shaderToggle.checked = s.shaderEnabled;
-  // Com : onglet visible seulement pour les autorisés Com
-  if (catCom) catCom.hidden = !s.canUseCom;
+  // Démarrage au lancement
+  if (startupToggle) startupToggle.checked = !!s.startup;
+  // Garder en arrière-plan : la description nomme l'endroit selon l'OS.
+  // (L'épinglage auto au Dock/barre des tâches est interdit par macOS/Windows ;
+  //  on réduit dans le Dock/tray au lieu de quitter — ça marche sur les 3 OS.)
+  if (dockLabel && dockDesc) {
+    const plat = s.platform || 'darwin';
+    dockLabel.textContent = 'Garder en arrière-plan';
+    if (plat === 'win32') dockDesc.textContent = 'Réduit le launcher dans la zone de notification au lieu de le fermer.';
+    else if (plat === 'linux') dockDesc.textContent = 'Réduit le launcher dans la barre système au lieu de le fermer.';
+    else dockDesc.textContent = 'Réduit le launcher dans le Dock au lieu de le fermer, prêt à rouvrir.';
+  }
+  if (dockToggle) dockToggle.checked = !!s.keepBackground;
+  // Dossier de jeu
+  if (gameDirEl && s.gameDir) gameDirEl.textContent = s.gameDir;
+  // Staff : l'onglet n'apparaît QUE si l'utilisateur a au moins une équipe (Build ou Com),
+  // même principe qu'avant (droits vérifiés via le XO panel).
   if (comToggle) comToggle.checked = !!s.comEnabled;
-  // Build : onglet visible seulement pour le staff build autorisé
-  if (catBuild) catBuild.hidden = !s.canUseBuild;
+  if (staffBuildCard) staffBuildCard.hidden = !s.canUseBuild;
+  if (staffComCard) staffComCard.hidden = !s.canUseCom;
+  if (catStaff) catStaff.hidden = !(s.canUseBuild || s.canUseCom);
   // Mods optionnels togglables (une case par mod), répartis par catégorie.
   const opt = Array.isArray(s.optionalMods) ? s.optionalMods : [];
   if (buildMods) renderOptional(buildMods, opt.filter((m) => m.category === 'build'), 'Aucun mod Équipe Build.');
@@ -256,14 +310,27 @@ settingsClose.addEventListener('click', () => settingsOverlay.classList.remove('
 settingsOverlay.addEventListener('click', (e) => {
   if (e.target === settingsOverlay) settingsOverlay.classList.remove('open'); // clic sur le fond
 });
-// Catégories des réglages (liste à gauche)
-document.querySelectorAll('.cat').forEach((cat) => {
+// Catégories des réglages (nav à gauche)
+document.querySelectorAll('.sp-cat').forEach((cat) => {
   cat.addEventListener('click', () => {
-    document.querySelectorAll('.cat').forEach((c) => c.classList.remove('active'));
+    document.querySelectorAll('.sp-cat').forEach((c) => c.classList.remove('active'));
     cat.classList.add('active');
-    document.querySelectorAll('.tab-content').forEach((c) => (c.hidden = true));
-    document.getElementById('tab-' + cat.dataset.tab).hidden = false;
+    document.querySelectorAll('.sp-tab').forEach((c) => (c.hidden = true));
+    const tab = document.getElementById('tab-' + cat.dataset.tab);
+    if (tab) tab.hidden = false;
   });
+});
+
+// Démarrage au lancement
+if (startupToggle) startupToggle.addEventListener('change', () => window.api.setStartup(startupToggle.checked));
+// Garder en arrière-plan (réduire au lieu de quitter)
+if (dockToggle) dockToggle.addEventListener('change', () => window.api.setBackground && window.api.setBackground(dockToggle.checked));
+// Diagnostique : ouvrir le dossier de jeu / voir les logs
+if (openGameBtn) openGameBtn.addEventListener('click', () => window.api.openGameFolder());
+if (openLogsBtn) openLogsBtn.addEventListener('click', () => window.api.openLogs());
+// À propos : liens externes (navigateur système)
+document.querySelectorAll('.set-btn[data-link]').forEach((b) => {
+  b.addEventListener('click', () => window.api.openLink && window.api.openLink(b.dataset.link));
 });
 
 ramInput.addEventListener('input', () => (ramVal.textContent = ramInput.value));
@@ -283,17 +350,19 @@ if (ramAuto) {
     }
   });
 }
-sendLogsBtn.addEventListener('click', async () => {
+if (sendLogsBtn) sendLogsBtn.addEventListener('click', async () => {
+  const base = sendLogsBtn.textContent;
   sendLogsBtn.textContent = 'Envoi…';
   const r = await window.api.sendLogs();
-  sendLogsBtn.textContent = r === 'sent' ? 'Logs envoyés ✓' : 'Dossier des logs ouvert';
-  setTimeout(() => (sendLogsBtn.textContent = 'Envoyer les logs (problème ?)'), 2500);
+  sendLogsBtn.textContent = r === 'sent' ? 'Logs envoyés' : 'Dossier des logs ouvert';
+  setTimeout(() => (sendLogsBtn.textContent = base), 2500);
 });
 
-// Version en bas à droite (tout petit)
+// Version (en bas à droite + carte "À propos")
 window.api.getVersion().then((v) => {
   const el = document.getElementById('app-version');
   if (el && v) el.textContent = 'v' + v;
+  if (aboutVersion && v) aboutVersion.textContent = v;
 }).catch(() => {});
 
 loadSettings();
