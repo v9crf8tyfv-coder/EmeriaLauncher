@@ -8,12 +8,23 @@ const crypto = require('crypto');
 const MANIFEST_URL =
   'https://github.com/v9crf8tyfv-coder/EmeriaLauncher/releases/download/mods/manifest.json';
 
+// Hash SHA-256 d'un fichier EN STREAMING (asynchrone) : avant, on lisait tout le fichier d'un coup
+// en SYNCHRONE (fs.readFileSync), ce qui BLOQUAIT le thread principal d'Electron le temps de hasher
+// chaque mod/resourcepack (plusieurs Mo) -> la fenêtre « ne répondait plus » au lancement. En
+// streamant par morceaux, l'event loop respire entre les chunks et l'UI reste fluide. Renvoie une
+// Promise<string|null> ; TOUS les appelants doivent await.
 function sha256File(file) {
-  try {
-    return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
-  } catch {
-    return null;
-  }
+  return new Promise((resolve) => {
+    try {
+      const h = crypto.createHash('sha256');
+      const s = fs.createReadStream(file);
+      s.on('error', () => resolve(null));
+      s.on('data', (d) => h.update(d));
+      s.on('end', () => resolve(h.digest('hex')));
+    } catch {
+      resolve(null);
+    }
+  });
 }
 
 // Cache court en mémoire : le manifeste était re-téléchargé 5-8 fois PAR lancement (chaque sync
@@ -122,12 +133,13 @@ async function syncModsFromManifest(root, onProgress) {
   let installed = {};
   try { installed = JSON.parse(fs.readFileSync(shaMarker, 'utf8')) || {}; } catch { /* 1re fois */ }
 
-  const toDl = wanted.filter((m) => {
+  const toDl = [];
+  for (const m of wanted) {
     const dest = path.join(to, m.name);
-    if (!fs.existsSync(dest)) return true;              // absent -> télécharger
-    if (installed[m.name] === m.sha256) return false;   // déjà la bonne version -> SKIP (sans re-hasher)
-    return sha256File(dest) !== m.sha256;               // sha inconnu/changé -> on vérifie le fichier
-  });
+    if (!fs.existsSync(dest)) { toDl.push(m); continue; }         // absent -> télécharger
+    if (installed[m.name] === m.sha256) continue;                 // marqueur OK -> SKIP (sans re-hasher)
+    if ((await sha256File(dest)) !== m.sha256) toDl.push(m);      // sha changé -> vérifie (hash async)
+  }
   let done = 0;
   await parallelLimit(toDl, 4, async (m) => {
     if (onProgress) onProgress(m.name, done, toDl.length);
@@ -225,8 +237,11 @@ async function syncResourcepacksFromManifest(root, onProgress) {
     return; // pas de réseau -> on garde l'existant
   }
   const wanted = Array.isArray(manifest.resourcepacks) ? manifest.resourcepacks : [];
-  // Téléchargements EN PARALLÈLE (jusqu'à 4) de ce qui a changé.
-  const toDl = wanted.filter((m) => sha256File(path.join(to, m.name)) !== m.sha256);
+  // Ce qui a changé (hash async en streaming : ne gèle pas l'UI même sur les gros packs de textures).
+  const toDl = [];
+  for (const m of wanted) {
+    if ((await sha256File(path.join(to, m.name))) !== m.sha256) toDl.push(m);
+  }
   let done = 0;
   await parallelLimit(toDl, 4, async (m) => {
     if (onProgress) onProgress(m.name, done, toDl.length);
@@ -521,7 +536,7 @@ async function setAxiomInstalled(root, enabled, onProgress) {
     const dest = path.join(to, ax.name);
 
     // Déjà présent avec le bon hash → rien à faire (lancement instantané).
-    if (fs.existsSync(dest) && sha256File(dest) === ax.sha256) return;
+    if (fs.existsSync(dest) && (await sha256File(dest)) === ax.sha256) return;
 
     // Sinon : on nettoie les anciennes versions puis on télécharge la bonne.
     removeAxiom();
@@ -562,7 +577,7 @@ async function setOptionalInstalled(root, decide, onProgress) {
     try { want = !!decide(o); } catch { want = false; }
     if (!want) { removeModByBase(to, o.name); continue; }
     try {
-      if (fs.existsSync(dest) && sha256File(dest) === o.sha256) continue; // déjà à jour
+      if (fs.existsSync(dest) && (await sha256File(dest)) === o.sha256) continue; // déjà à jour
       removeModByBase(to, o.name); // nettoie les anciennes versions
       if (onProgress) onProgress(prettyModName(o.name));
       await downloadTo(o.url, dest);
