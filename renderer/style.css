@@ -310,23 +310,6 @@ main {
 #send-logs {
   margin-top: auto;
 }
-/* Croix de fermeture : petit bouton ENCADRÉ (verre), pivote au survol */
-#settings-close {
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.04);
-  border-radius: 4px;
-  color: var(--muted);
-  font-size: 17px;
-  opacity: 0.9;
-  transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), color 0.15s, background 0.15s, border-color 0.15s;
-}
-#settings-close:hover {
-  opacity: 1;
-  color: var(--txt);
-  transform: rotate(90deg);
-  background: rgba(255, 255, 255, 0.09);
-  border-color: rgba(255, 255, 255, 0.24);
-}
 .overlay.open .drawer {
   transform: translateX(0);
   opacity: 1;
@@ -522,7 +505,7 @@ input[type='range'] {
 /* ======= Thème "cube Minecraft" des boutons (comme le site) ======= */
 /* Biseau clair en haut/gauche + sombre en bas/droite + épaisseur -> relief de bloc, et */
 /* enfoncement au clic. Ni arrondi mou (avant), ni carré plat tout lisse. */
-.play-btn, .update-btn, .ghost-btn, .icon-btn, #settings-close, .login-pill {
+.play-btn, .update-btn, .ghost-btn, .icon-btn, .login-pill {
   box-shadow:
     inset 2px 2px 0 rgba(255, 255, 255, 0.18),
     inset -2px -2px 0 rgba(0, 0, 0, 0.30),
@@ -531,7 +514,7 @@ input[type='range'] {
     color 0.15s, border-color 0.15s;
 }
 .play-btn:active, .update-btn:active, .ghost-btn:active, .icon-btn:active,
-#settings-close:active, .login-pill:active {
+.login-pill:active {
   transform: translateY(3px);
   box-shadow:
     inset 2px 2px 0 rgba(255, 255, 255, 0.14),

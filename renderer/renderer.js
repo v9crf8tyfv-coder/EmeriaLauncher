@@ -38,7 +38,7 @@ const statusEl = document.getElementById('status');
 
 const settingsBtn = document.getElementById('settings-btn');
 const settingsOverlay = document.getElementById('settings');
-const settingsClose = document.getElementById('settings-close');
+const settingsClose = document.getElementById('reglages-fermer');
 const ramInput = document.getElementById('ram');
 const ramVal = document.getElementById('ram-val');
 const ramAuto = document.getElementById('ram-auto');
