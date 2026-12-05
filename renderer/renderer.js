@@ -259,6 +259,7 @@ async function loadSettings() {
   if (comMods) renderOptional(comMods, opt.filter((m) => m.category === 'com'), 'Aucun mod Com.');
   renderList(modsList, s.mods, 'Aucun mod pour l’instant.');
   renderList(shadersList, s.shaders, 'Aucun shader pour l’instant.');
+  refreshFades();
 }
 shaderToggle.addEventListener('change', () => window.api.setShader(shaderToggle.checked));
 if (comToggle) comToggle.addEventListener('change', () => window.api.setCom(comToggle.checked));
@@ -307,6 +308,26 @@ settingsBtn.addEventListener('click', async () => {
   settingsOverlay.classList.add('open');
 });
 settingsClose.addEventListener('click', () => settingsOverlay.classList.remove('open'));
+const settingsX = document.getElementById('settings-x');
+if (settingsX) settingsX.addEventListener('click', () => settingsOverlay.classList.remove('open'));
+// Fondu haut/bas d'une liste scrollable : masque qui apparaît selon la position de scroll.
+function attachScrollFade(el) {
+  if (!el || el._fadeBound) return;
+  el._fadeBound = true;
+  const upd = () => {
+    el.classList.toggle('faded-top', el.scrollTop > 2);
+    el.classList.toggle('faded-bottom', el.scrollTop + el.clientHeight < el.scrollHeight - 2);
+  };
+  el.addEventListener('scroll', upd);
+  el._fadeUpd = upd;
+}
+function refreshFades() {
+  [modsList, shadersList, buildMods, comMods].forEach((el) => {
+    if (!el) return;
+    attachScrollFade(el);
+    if (el._fadeUpd) el._fadeUpd();
+  });
+}
 settingsOverlay.addEventListener('click', (e) => {
   if (e.target === settingsOverlay) settingsOverlay.classList.remove('open'); // clic sur le fond
 });
