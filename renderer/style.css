@@ -543,3 +543,401 @@ input[type='range'] {
   box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.10), 0 2px 0 rgba(0, 0, 0, 0.22);
 }
 .cat:active, .tab:active { transform: translateY(2px); box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.08); }
+
+/* ======================================================================
+   RÉGLAGES v2 — panneau deux colonnes (nav + contenu), même DA Emeria
+   ====================================================================== */
+.settings-panel {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%) scale(0.98);
+  width: min(840px, 94vw);
+  height: min(508px, 90vh);
+  display: grid;
+  grid-template-columns: 196px 1fr;
+  /* verre dépoli foncé : même matière que le menu compte / l'ancien tiroir */
+  background: rgba(16, 16, 23, 0.72);
+  backdrop-filter: blur(30px) saturate(1.5);
+  -webkit-backdrop-filter: blur(30px) saturate(1.5);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 8px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+  opacity: 0;
+  transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.18s ease;
+}
+.overlay.open .settings-panel {
+  transform: translate(-50%, -50%) scale(1);
+  opacity: 1;
+}
+
+/* --- Colonne gauche : navigation --- */
+.sp-nav {
+  display: flex;
+  flex-direction: column;
+  padding: 18px 12px 14px;
+  border-right: 1px solid var(--line);
+  background: rgba(0, 0, 0, 0.16);
+}
+.sp-nav-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 8px 14px;
+}
+.sp-logo {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--line);
+  color: var(--txt);
+}
+.sp-logo svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sp-nav-head h2 {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+}
+.sp-group {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  color: var(--muted);
+  padding: 2px 10px 8px;
+  opacity: 0.7;
+}
+.sp-cats {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.sp-cat {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  text-align: left;
+  padding: 9px 11px;
+  border-radius: 4px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.13s, color 0.13s;
+}
+.sp-cat svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sp-cat:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--txt);
+}
+.sp-cat.active {
+  background: rgba(124, 92, 255, 0.14);
+  color: #cfc4ff;
+  border-left: 3px solid var(--accent);
+  padding-left: 8px;
+  box-shadow: inset 0 0 0 1px rgba(124, 92, 255, 0.28);
+}
+.sp-close {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: auto;
+  padding: 9px 11px;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 0.13s, background 0.13s, border-color 0.13s;
+}
+.sp-close svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+.sp-close:hover {
+  color: var(--txt);
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+/* --- Colonne droite : contenu --- */
+.sp-body {
+  padding: 22px 24px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.sp-body::-webkit-scrollbar { width: 0; display: none; }
+.sp-h {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+}
+.sp-sub {
+  font-size: 12.5px;
+  color: var(--muted);
+  margin: 4px 0 18px;
+}
+
+/* Carte-ligne : icône + titre/description + contrôle à droite */
+.set-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 15px;
+  margin-bottom: 10px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid var(--line);
+  transition: border-color 0.14s, background 0.14s;
+}
+.set-card:hover {
+  border-color: rgba(255, 255, 255, 0.14);
+}
+.set-card.col {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+}
+.set-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.set-ic {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+.set-ic svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.set-main { flex: 1; min-width: 0; }
+.set-t {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--txt);
+}
+.set-d {
+  font-size: 11.5px;
+  color: var(--muted);
+  margin-top: 2px;
+  line-height: 1.4;
+}
+/* Boutons = cube Emeria (même DA que Télécharger / Discord / Boutique du site) :
+   fond violet, texte blanc, biseau clair/sombre + épaisseur, s'enfonce au clic. */
+.set-btn {
+  flex: none;
+  padding: 9px 17px;
+  border-radius: 4px;
+  border: none;
+  background: var(--accent);
+  color: #fff;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow:
+    inset 2px 2px 0 rgba(255, 255, 255, 0.28),
+    inset -2px -2px 0 rgba(0, 0, 0, 0.32),
+    0 4px 0 rgba(0, 0, 0, 0.32);
+  transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.15s;
+}
+.set-btn:hover { filter: brightness(1.1); }
+.set-btn:active {
+  transform: translateY(3px);
+  box-shadow:
+    inset 2px 2px 0 rgba(255, 255, 255, 0.22),
+    inset -2px -2px 0 rgba(0, 0, 0, 0.3),
+    0 1px 0 rgba(0, 0, 0, 0.32);
+}
+/* Variante verte (ex: statut "À jour") — même cube, fond vert au lieu de violet. */
+.set-btn.green { background: #2ec27e; cursor: default; }
+.set-btn.green:hover { filter: none; }
+.set-tag {
+  flex: none;
+  padding: 5px 11px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #7ee0a8;
+  background: rgba(46, 204, 113, 0.1);
+  border: 1px solid rgba(46, 204, 113, 0.28);
+}
+
+/* Interrupteur (toggle) violet Emeria */
+.switch {
+  position: relative;
+  flex: none;
+  width: 42px;
+  height: 24px;
+  cursor: pointer;
+}
+.switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+.switch .slider {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  transition: background 0.16s, border-color 0.16s;
+}
+.switch .slider::before {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  transition: left 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.switch input:checked + .slider {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.switch input:checked + .slider::before { left: 21px; }
+
+/* Listes dans les cartes (mods, shaders, mods optionnels) */
+.set-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.set-list .item {
+  padding: 8px 11px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid var(--line);
+  font-size: 12.5px;
+}
+.set-list .empty {
+  font-size: 12px;
+  color: var(--muted);
+  padding: 4px 2px;
+}
+.set-list .opt-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 11px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid var(--line);
+  font-size: 12.5px;
+  color: var(--txt);
+  cursor: pointer;
+  transition: background 0.14s, border-color 0.14s;
+}
+.set-list .opt-row:hover { background: rgba(255, 255, 255, 0.06); border-color: rgba(124, 92, 255, 0.35); }
+.set-list .opt-row input { width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; flex: none; }
+
+/* Ligne RAM */
+.set-ramline {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.set-ramline b { color: var(--txt); font-weight: 600; }
+/* Curseur RAM : piste sombre + remplissage/pastille violet Emeria (carré, pas rond mou). */
+#tab-diag input[type='range'] {
+  width: 100%;
+  margin: 2px 0;
+  -webkit-appearance: none;
+  appearance: none;
+  height: 10px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--line);
+  accent-color: var(--accent);
+}
+#tab-diag input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  background: var(--accent);
+  border: none;
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.4), inset -1px -1px 0 rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+}
+#tab-diag input[type='range']::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  background: var(--accent);
+  border: none;
+  cursor: pointer;
+}
+#tab-diag input[type='range']:disabled { opacity: 0.5; }
+.set-hint {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.sp-sendlogs {
+  width: 100%;
+  margin-top: 6px;
+  padding: 10px;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.08), 0 3px 0 rgba(0, 0, 0, 0.25);
+  transition: transform 0.08s ease, box-shadow 0.08s ease, color 0.14s, background 0.14s;
+}
+.sp-sendlogs:hover { color: var(--txt); background: rgba(255, 255, 255, 0.055); }
+.sp-sendlogs:active {
+  transform: translateY(2px);
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.06), 0 1px 0 rgba(0, 0, 0, 0.25);
+}
