@@ -686,8 +686,11 @@ input[type='range'] {
 .sp-close {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 9px;
   margin-top: auto;
+  flex: none;
+  white-space: nowrap;
   padding: 9px 11px;
   border-radius: 4px;
   border: 1px solid var(--line);
