@@ -892,6 +892,72 @@ input[type='range'] {
 .set-list .opt-row:hover { background: rgba(255, 255, 255, 0.06); border-color: rgba(124, 92, 255, 0.35); }
 .set-list .opt-row input { width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; flex: none; }
 
+/* --- Compte : grande case profil + skin --- */
+.compte-row { display: flex; gap: 18px; align-items: stretch; }
+.compte-skin {
+  width: 96px; min-height: 150px; flex: none;
+  object-fit: contain;
+  image-rendering: pixelated;
+  border-radius: 8px; border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.04);
+  padding: 8px;
+}
+.compte-info { flex: 1 1 auto; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.compte-headline { display: flex; align-items: center; gap: 12px; }
+.compte-head {
+  width: 44px; height: 44px; flex: none;
+  border-radius: 6px; border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.04);
+  image-rendering: pixelated;
+}
+.compte-pseudo { font-size: 18px; font-weight: 700; color: var(--txt); line-height: 1.15; }
+.compte-locked {
+  display: inline-flex; align-items: center; gap: 5px; margin-top: 3px;
+  font-size: 11.5px; color: var(--muted);
+}
+.compte-locked svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.compte-info .set-btn { align-self: flex-start; }
+.compte-msg { font-size: 11.5px; color: var(--muted); }
+.compte-msg.ok { color: #4bd6a0; }
+.compte-msg.err { color: #ff6b6b; }
+
+/* --- Capes : tuiles visuelles (aperçu du devant de la cape) --- */
+.cape-grid { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
+.cape-tile {
+  width: 74px; flex: none;
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: 8px 6px; border-radius: 6px;
+  border: 1px solid var(--line); background: rgba(255, 255, 255, 0.025);
+  cursor: pointer; font-family: inherit;
+  transition: border-color 0.14s, background 0.14s;
+}
+.cape-tile:hover { background: rgba(255, 255, 255, 0.06); border-color: rgba(124, 92, 255, 0.35); }
+.cape-tile.active { border-color: var(--accent); background: rgba(124, 92, 255, 0.12); box-shadow: inset 0 0 0 1px var(--accent); }
+.cape-prev {
+  position: relative;
+  width: 44px; height: 70px; border-radius: 4px; overflow: hidden;
+  background: rgba(0, 0, 0, 0.25); border: 1px solid var(--line);
+  display: grid; place-items: center;
+}
+/* Rogne le devant de la cape (texture 64x32, zone ~1,1 -> 10x16) et l'agrandit net. */
+.cape-prev img {
+  position: absolute; top: -4px; left: -4px;
+  width: 281px; height: 140px; max-width: none;
+  image-rendering: pixelated;
+}
+.cape-prev.none svg { width: 20px; height: 20px; fill: none; stroke: var(--muted); stroke-width: 2.2; stroke-linecap: round; }
+.cape-name { font-size: 11px; color: var(--txt); text-align: center; line-height: 1.2; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* --- Statut serveur : pastille + badge --- */
+.statut-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--muted); display: inline-block; }
+.statut-dot.open { background: #2ec27e; box-shadow: 0 0 8px rgba(46, 194, 126, 0.6); }
+.statut-dot.closed { background: #ff6b6b; }
+.statut-dot.maint { background: #e8a13a; box-shadow: 0 0 8px rgba(232, 161, 58, 0.5); }
+.statut-badge { font-size: 15px; font-weight: 700; color: var(--txt); }
+.statut-badge.open { color: #4bd6a0; }
+.statut-badge.closed { color: #ff8585; }
+.statut-badge.maint { color: #f0b457; }
+
 /* Ligne RAM */
 .set-ramline {
   display: flex;
