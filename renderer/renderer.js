@@ -308,8 +308,6 @@ settingsBtn.addEventListener('click', async () => {
   settingsOverlay.classList.add('open');
 });
 settingsClose.addEventListener('click', () => settingsOverlay.classList.remove('open'));
-const settingsX = document.getElementById('settings-x');
-if (settingsX) settingsX.addEventListener('click', () => settingsOverlay.classList.remove('open'));
 // Fondu haut/bas d'une liste scrollable : masque qui apparaît selon la position de scroll.
 function attachScrollFade(el) {
   if (!el || el._fadeBound) return;
