@@ -484,6 +484,37 @@ async function fetchHead(uuid) {
   return null;
 }
 
+// Télécharge une image quelconque en data: URL (CSP) — utilisé pour les textures de cape.
+async function fetchDataUrl(url) {
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.length < 50) return null;
+    return `data:image/png;base64,${buf.toString('base64')}`;
+  } catch {
+    return null;
+  }
+}
+// ---- Rendu du corps (data URL, CSP) : pour l'aperçu du skin dans la catégorie Compte ----
+async function fetchBody(uuid) {
+  const sources = [
+    `https://crafthead.net/body/${uuid}`,
+    `https://mc-heads.net/body/${uuid}/100.png`,
+    `https://minotar.net/armor/body/${uuid}/100.png`,
+  ];
+  for (const url of sources) {
+    try {
+      const res = await fetch(url);
+      if (!res.ok) continue;
+      const buf = Buffer.from(await res.arrayBuffer());
+      if (buf.length < 100) continue;
+      return `data:image/png;base64,${buf.toString('base64')}`;
+    } catch { /* source suivante */ }
+  }
+  return null;
+}
+
 // ---- Connexion Microsoft ----
 ipcMain.handle('login', async () => {
   try {
@@ -608,6 +639,82 @@ ipcMain.handle('openLogs', () => {
 // Ouvre un lien externe (site, Discord) dans le navigateur système — https uniquement.
 ipcMain.handle('openLink', (_e, url) => {
   if (typeof url === 'string' && /^https:\/\//i.test(url)) shell.openExternal(url);
+});
+
+// ---- Statut serveur + maintenance (API du site, côté main pour éviter le CORS) ----
+// Renvoie { online, players, max, maintenance, staffBypass, list, bg } ou null si injoignable.
+ipcMain.handle('getStatus', async () => {
+  try {
+    let url = 'https://emeria-site.com/api/status';
+    if (mcToken && mcToken.name) url += '?staff=' + encodeURIComponent(mcToken.name);
+    const res = await fetch(url, { cache: 'no-store' });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
+});
+
+// ---- Compte Minecraft (API officielle api.minecraftservices.com) ----
+// Toutes ces actions passent par le token de connexion officiel (mcToken.access_token),
+// la MEME API que minecraft.net. Changer le skin/la cape modifie le VRAI compte, partout.
+function mcApi(pathname, opts) {
+  if (!mcToken || !mcToken.access_token) throw new Error('Non connecté');
+  const o = opts || {};
+  return fetch('https://api.minecraftservices.com' + pathname, {
+    ...o,
+    headers: { Authorization: 'Bearer ' + mcToken.access_token, ...(o.headers || {}) },
+  });
+}
+// Lit le profil : pseudo, uuid, skin actif + variante, capes possédées (active ou non).
+ipcMain.handle('getProfile', async () => {
+  const res = await mcApi('/minecraft/profile');
+  if (!res.ok) throw new Error('Profil indisponible (' + res.status + ')');
+  const p = await res.json();
+  const skin = (p.skins || []).find((s) => s.state === 'ACTIVE') || (p.skins || [])[0] || null;
+  // Aperçu de chaque cape possédée : on télécharge la texture en data: URL (CSP).
+  const capes = [];
+  for (const c of (p.capes || [])) {
+    capes.push({
+      id: c.id,
+      alias: c.alias || 'Cape',
+      active: c.state === 'ACTIVE',
+      img: c.url ? await fetchDataUrl(c.url) : null,
+    });
+  }
+  return {
+    name: p.name,
+    uuid: p.id,
+    skinUrl: skin ? skin.url : null,
+    variant: skin && skin.variant ? String(skin.variant).toLowerCase() : 'classic',
+    capes,
+    head: await fetchHead(p.id),
+    body: await fetchBody(p.id),
+  };
+});
+// Active une cape possédée (capeId), ou la masque (capeId vide).
+ipcMain.handle('setCape', async (_e, capeId) => {
+  const res = capeId
+    ? await mcApi('/minecraft/profile/capes/active', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ capeId: String(capeId) }),
+      })
+    : await mcApi('/minecraft/profile/capes/active', { method: 'DELETE' });
+  if (!res.ok) throw new Error('Changement de cape impossible (' + res.status + ')');
+  return true;
+});
+// Change le skin à partir d'un PNG (base64) + variante classic/slim.
+ipcMain.handle('setSkin', async (_e, dataB64, variant) => {
+  if (!dataB64) throw new Error('Aucun fichier');
+  const b64 = String(dataB64).replace(/^data:[^,]*,/, '');
+  const buf = Buffer.from(b64, 'base64');
+  const form = new FormData();
+  form.append('variant', variant === 'slim' ? 'slim' : 'classic');
+  form.append('file', new Blob([buf], { type: 'image/png' }), 'skin.png');
+  const res = await mcApi('/minecraft/profile/skins', { method: 'POST', body: form });
+  if (!res.ok) throw new Error('Changement de skin impossible (' + res.status + ')');
+  return true;
 });
 // Bouton "Mettre à jour" (Mac non signé) : télécharge le bon installeur
 ipcMain.handle('downloadUpdate', async () => {

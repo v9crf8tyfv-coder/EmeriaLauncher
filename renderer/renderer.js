@@ -19,6 +19,17 @@ if (!window.api) {
     getSettings: async () => S, setRam: noop, setRamAuto: async () => S.autoRam,
     setShader: noop, setCom: noop, setOptional: noop, setStartup: noop, setBackground: noop,
     openGameFolder: noop, openLogs: noop, openLink: noop, sendLogs: async () => 'reveal',
+    getProfile: async () => ({
+      name: 'Xtazzking',
+      uuid: '853c80ef3c3749fdaa49938b674adae6',
+      skinUrl: null, variant: 'classic', head: null, body: null,
+      capes: [
+        { id: 'migrator', alias: 'Migrator', active: true, img: null },
+        { id: 'cherry', alias: 'Cherry Blossom', active: false, img: null },
+      ],
+    }),
+    setCape: async () => true, setSkin: async () => true,
+    getStatus: async () => ({ online: true, players: 3, max: 100, maintenance: false, list: [] }),
     getVersion: async () => '0.3.4', login: async () => ({ name: 'Xtazzking' }), logout: async () => {},
     launch: async () => {}, downloadUpdate: noop,
     onSession: noop, onUpdateButton: noop, onStatus: noop, onProgress: noop,
@@ -63,6 +74,23 @@ const openGameBtn = document.getElementById('open-game');
 const openLogsBtn = document.getElementById('open-logs');
 const gameDirEl = document.getElementById('game-dir');
 const aboutVersion = document.getElementById('about-version');
+// Compte
+const compteGuest = document.getElementById('compte-guest');
+const compteBody = document.getElementById('compte-body');
+const compteHead = document.getElementById('compte-head');
+const compteSkin = document.getElementById('compte-skin');
+const compteName = document.getElementById('compte-name');
+const compteCapes = document.getElementById('compte-capes');
+const compteSkinBtn = document.getElementById('compte-skin-btn');
+const compteSkinFile = document.getElementById('compte-skin-file');
+const skinMsg = document.getElementById('skin-msg');
+const capeMsg = document.getElementById('cape-msg');
+// Statut
+const statutBadge = document.getElementById('statut-badge');
+const statutDot = document.getElementById('statut-dot');
+const statutDesc = document.getElementById('statut-desc');
+const statutPlayers = document.getElementById('statut-players');
+const statutRefresh = document.getElementById('statut-refresh');
 
 let connected = false;
 let currentName = '';      // pseudo MC connecté (pour vérifier le bypass staff en maintenance)
@@ -260,6 +288,7 @@ async function loadSettings() {
   renderList(modsList, s.mods, 'Aucun mod pour l’instant.');
   renderList(shadersList, s.shaders, 'Aucun shader pour l’instant.');
   refreshFades();
+  loadProfile();
 }
 shaderToggle.addEventListener('change', () => window.api.setShader(shaderToggle.checked));
 if (comToggle) comToggle.addEventListener('change', () => window.api.setCom(comToggle.checked));
@@ -337,6 +366,8 @@ document.querySelectorAll('.sp-cat').forEach((cat) => {
     document.querySelectorAll('.sp-tab').forEach((c) => (c.hidden = true));
     const tab = document.getElementById('tab-' + cat.dataset.tab);
     if (tab) tab.hidden = false;
+    if (cat.dataset.tab === 'compte') loadProfile();
+    if (cat.dataset.tab === 'statut') checkMaintenance();
   });
 });
 
@@ -350,6 +381,104 @@ if (openLogsBtn) openLogsBtn.addEventListener('click', () => window.api.openLogs
 // À propos : liens externes (navigateur système)
 document.querySelectorAll('.set-btn[data-link]').forEach((b) => {
   b.addEventListener('click', () => window.api.openLink && window.api.openLink(b.dataset.link));
+});
+
+// ---- Compte : profil Minecraft (skin + capes via API officielle) ----
+function compteMsg(el, text, kind) {
+  if (!el) return;
+  el.hidden = !text;
+  el.textContent = text || '';
+  el.className = 'compte-msg' + (kind ? ' ' + kind : '');
+}
+let profileLoaded = false;
+let currentVariant = 'classic';
+async function loadProfile(force) {
+  const show = connected || !!window.__PREVIEW__;
+  if (compteGuest) compteGuest.hidden = show;
+  if (compteBody) compteBody.hidden = !show;
+  if (!show) { profileLoaded = false; return; }
+  if (profileLoaded && !force) return;
+  try {
+    const p = await window.api.getProfile();
+    profileLoaded = true;
+    if (compteName) compteName.textContent = p.name || currentName || '—';
+    // Images en data: URL (fournies par main.js) pour respecter la CSP (pas d'URL externe).
+    const head = p.head || (headImg && headImg.src) || '';
+    if (compteHead) { if (head) compteHead.src = head; else compteHead.removeAttribute('src'); }
+    if (compteSkin) { if (p.body) compteSkin.src = p.body; else compteSkin.removeAttribute('src'); }
+    currentVariant = p.variant === 'slim' ? 'slim' : 'classic'; // conservé pour l'upload
+    renderCapes(Array.isArray(p.capes) ? p.capes : []);
+    compteMsg(skinMsg, '', '');
+  } catch (e) {
+    compteMsg(skinMsg, 'Profil indisponible : ' + (e && e.message ? e.message : e), 'err');
+  }
+}
+function renderCapes(capes) {
+  if (!compteCapes) return;
+  compteCapes.innerHTML = '';
+  const anyActive = capes.some((c) => c.active);
+  // Fabrique une tuile : aperçu (devant de la cape rogné) OU case "Aucune", + nom.
+  const tile = (id, label, active, img) => {
+    const t = document.createElement('button');
+    t.className = 'cape-tile' + (active ? ' active' : '');
+    const prev = document.createElement('div');
+    prev.className = 'cape-prev' + (img ? '' : ' none');
+    if (img) {
+      const im = document.createElement('img');
+      im.src = img;
+      im.alt = '';
+      prev.appendChild(im);
+    } else {
+      // "Aucune cape" : petite croix
+      prev.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+    }
+    const name = document.createElement('div');
+    name.className = 'cape-name';
+    name.textContent = label;
+    t.appendChild(prev);
+    t.appendChild(name);
+    t.addEventListener('click', () => applyCape(id, t));
+    compteCapes.appendChild(t);
+  };
+  tile('', 'Aucune', !anyActive, null);
+  for (const c of capes) tile(c.id, c.alias || 'Cape', c.active, c.img);
+}
+async function applyCape(id, tileEl) {
+  compteMsg(capeMsg, 'Application…', '');
+  try {
+    await window.api.setCape(id);
+    // Marque la tuile cliquée comme active (et retire l'état des autres).
+    if (tileEl && compteCapes) {
+      compteCapes.querySelectorAll('.cape-tile').forEach((t) => t.classList.remove('active'));
+      tileEl.classList.add('active');
+    }
+    compteMsg(capeMsg, id ? 'Cape équipée.' : 'Cape masquée.', 'ok');
+  } catch (e) {
+    compteMsg(capeMsg, (e && e.message) ? e.message : String(e), 'err');
+  }
+}
+if (compteSkinBtn) compteSkinBtn.addEventListener('click', () => compteSkinFile && compteSkinFile.click());
+if (compteSkinFile) compteSkinFile.addEventListener('change', async () => {
+  const f = compteSkinFile.files && compteSkinFile.files[0];
+  if (!f) return;
+  const variant = currentVariant || 'classic';
+  compteMsg(skinMsg, 'Envoi du skin…', '');
+  try {
+    const dataUrl = await new Promise((res, rej) => {
+      const fr = new FileReader();
+      fr.onload = () => res(fr.result);
+      fr.onerror = () => rej(new Error('Lecture du fichier impossible'));
+      fr.readAsDataURL(f);
+    });
+    await window.api.setSkin(dataUrl, variant);
+    compteMsg(skinMsg, 'Skin changé. Relance le jeu pour le voir.', 'ok');
+    profileLoaded = false;
+    loadProfile(true);
+  } catch (e) {
+    compteMsg(skinMsg, (e && e.message) ? e.message : String(e), 'err');
+  } finally {
+    compteSkinFile.value = '';
+  }
 });
 
 ramInput.addEventListener('input', () => (ramVal.textContent = ramInput.value));
@@ -386,21 +515,37 @@ window.api.getVersion().then((v) => {
 
 loadSettings();
 
-/* Maintenance : synchro avec le site (/api/status). Bandeau orange quand maintenance ON.
-   Cache 30s côté site -> léger pour Vercel ; vérif au lancement + toutes les 2 min. */
+/* Statut serveur + maintenance : fetch côté main (getStatus) pour éviter le CORS.
+   Met à jour le blocage maintenance + la catégorie Statut. Au lancement + toutes les 2 min. */
 function checkMaintenance() {
-  var url = 'https://emeria-site.vercel.app/api/status';
-  if (currentName) url += '?staff=' + encodeURIComponent(currentName);
-  fetch(url, { cache: 'no-store' })
-    .then(function (r) { return r.json(); })
+  window.api.getStatus()
     .then(function (d) {
-      maintActive = !!(d && d.maintenance);
-      maintBypass = !!(d && d.staffBypass); // Super-Modo et + (carte staff) ou fonda
-      var b = document.getElementById('maint-banner');
-      if (b) b.hidden = !maintActive;
+      if (!d) { renderStatut(null); return; }
+      maintActive = !!d.maintenance;
+      maintBypass = !!d.staffBypass; // Super-Modo et + (carte staff) ou fonda
       applyMaint();
+      renderStatut(d);
     })
-    .catch(function () { /* hors-ligne : on n'affiche rien */ });
+    .catch(function () { renderStatut(null); });
 }
+// Catégorie Statut : badge Ouvert / Fermé / Maintenance + nombre de joueurs.
+function renderStatut(d) {
+  if (!statutBadge) return;
+  var label, kind, desc;
+  if (d && d.maintenance) { label = 'En maintenance'; kind = 'maint'; desc = 'Le serveur est en maintenance.'; }
+  else if (d && d.online) { label = 'Ouvert'; kind = 'open'; desc = 'Le serveur est en ligne, tu peux jouer.'; }
+  else if (d) { label = 'Fermé'; kind = 'closed'; desc = 'Le serveur est hors ligne.'; }
+  else { label = 'Indisponible'; kind = 'closed'; desc = 'Impossible de joindre le serveur.'; }
+  statutBadge.textContent = label;
+  statutBadge.className = 'statut-badge ' + kind;
+  if (statutDot) statutDot.className = 'statut-dot ' + kind;
+  if (statutDesc) statutDesc.textContent = desc;
+  if (statutPlayers) {
+    statutPlayers.textContent = (d && d.online && d.players != null)
+      ? (d.players + ' / ' + (d.max != null ? d.max : '?'))
+      : '—';
+  }
+}
+if (statutRefresh) statutRefresh.addEventListener('click', checkMaintenance);
 checkMaintenance();
 setInterval(checkMaintenance, 120000);
