@@ -61,7 +61,10 @@ jobs:
                   live=json.load(open(lp))
                   for k in ('comAllowed','axiomAllowed','buildAllowed'):
                       v=live.get(k)
-                      if isinstance(v,list):
+                      # garde-fou : on ne réinjecte la liste live QUE si elle est non vide.
+                      # Sinon un manifeste live cassé (listes vides) écraserait les bonnes
+                      # listes staff du repo (ex : après un bug qui a vidé le manifeste).
+                      if isinstance(v,list) and v:
                           d[k]=v
                   print('staff préservé depuis la release: com=%d axiom=%d build=%d'
                         % (len(d.get('comAllowed',[])), len(d.get('axiomAllowed',[])), len(d.get('buildAllowed',[]))))
@@ -74,8 +77,8 @@ jobs:
           PY
           # 2) gros mod Galacticraft : uploadé UNE SEULE fois (si absent de la release),
           #    AVANT le manifest -> jamais de 404. Les pushs suivants le sautent (déjà présent).
-          GJAR="Galacticraft-fabric-5.4.20-prealpha-2d0ea7b5.jar"
-          GJAR_OLD="Galacticraft-fabric-5.4.19-prealpha-16293905.jar"
+          GJAR="Galacticraft-fabric-5.4.25-81a95d2e.jar"
+          GJAR_OLD="Galacticraft-fabric-5.4.20-prealpha-2d0ea7b5.jar"
           # supprime l'ancienne version de la release si elle y est encore
           if gh release view mods --repo "$R" --json assets --jq '.assets[].name' | grep -qx "$GJAR_OLD"; then
             echo "suppression ancien $GJAR_OLD…"; gh release delete-asset mods "$GJAR_OLD" --repo "$R" -y || true
