@@ -356,10 +356,10 @@
       "sha256": "95b48a53035f1b7193916b8202637a582d6680ebdcdb0ce6a0c6c0427a443483"
     },
     {
-      "name": "Galacticraft-fabric-5.4.25-81a95d2e.jar",
-      "sha256": "89e86d8e324b2844ceb687ba06ff961c01e5e5ca475485d1c63a3c0989902ca5",
+      "name": "Galacticraft-fabric-5.4.27-0c15a383.jar",
+      "sha256": "221401617c8f05b7770db5b161507ba205fadb7f06adda403a8554943cb97683",
       "size": 71148380,
-      "url": "https://github.com/v9crf8tyfv-coder/EmeriaLauncher/releases/download/mods/Galacticraft-fabric-5.4.25-81a95d2e.jar"
+      "url": "https://github.com/v9crf8tyfv-coder/EmeriaLauncher/releases/download/mods/Galacticraft-fabric-5.4.27-0c15a383.jar"
     },
     {
       "name": "bookshelf-fabric-1.21.1-21.1.81.jar",
