@@ -259,9 +259,31 @@ function createWindow() {
   mainWindow.on('close', (e) => {
     if (isQuiting) return;
     if (!store.get('keepBackground', false)) return;
+    // Mode arrière-plan : il FAUT un moyen visible de rouvrir/quitter (tray Win/Linux, Dock macOS).
+    // Sinon on cachait la fenêtre sans aucune icône -> processus fantôme fermable seulement via le
+    // gestionnaire des tâches (le bug signalé). Pas de tray possible => on quitte normalement.
+    if (process.platform !== 'darwin') {
+      createTray();          // (ré)assure l'icône barre système
+      if (!tray) return;     // tray impossible -> on NE cache PAS : fermeture normale
+      notifyBackgroundOnce();
+    }
     e.preventDefault();
     mainWindow.hide();
   });
+}
+
+// Prévient UNE fois (par session) que le launcher reste dans la barre système, pour que le joueur
+// ne le croie pas « totalement fermé » alors qu'il tourne (et sache comment le quitter).
+let bgNotified = false;
+function notifyBackgroundOnce() {
+  if (bgNotified || !tray) return;
+  bgNotified = true;
+  try {
+    tray.displayBalloon({
+      title: 'EmeriaMC',
+      content: 'Le launcher reste ouvert dans la barre système. Clic droit sur son icône → Quitter pour le fermer complètement.',
+    });
+  } catch (e) { /* displayBalloon est Windows-only */ }
 }
 
 // Icône dans la barre système (Windows / Linux). Clic = afficher le launcher.
@@ -284,6 +306,18 @@ function createTray() {
   } catch (e) {
     logger.log('tray init failed', String(e));
   }
+}
+
+// ── Un seul launcher à la fois ───────────────────────────────────────────────
+// Sans ça, chaque (ré)ouverture démarrait un NOUVEAU processus : en mode « garder en
+// arrière-plan » on se retrouvait avec une infinité de « Launcher EmeriaMC » empilés
+// (CPU/RAM pour rien, fermables seulement via le gestionnaire des tâches). Désormais le
+// 2e lancement échoue à prendre le verrou et rend la main au 1er (fenêtre au premier plan).
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
+  app.quit(); // on quitte AVANT 'ready' -> whenReady ne se déclenche pas, aucune 2e fenêtre
+} else {
+  app.on('second-instance', () => showWindow());
 }
 
 app.whenReady().then(() => {
