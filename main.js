@@ -720,6 +720,10 @@ ipcMain.handle('getProfile', async () => {
     name: p.name,
     uuid: p.id,
     skinUrl: skin ? skin.url : null,
+    // Skin RÉEL Mojang en data: URL. L'URL est à hash (change à chaque upload) -> toujours à jour,
+    // contrairement aux proxies crafthead/mc-heads qui cachent l'ancien skin. Le renderer en déduit
+    // tête + corps au canvas (aperçu instantané et exact). head/body proxy = repli si skin absent.
+    skin: skin && skin.url ? await fetchDataUrl(skin.url) : null,
     variant: skin && skin.variant ? String(skin.variant).toLowerCase() : 'classic',
     capes,
     head: await fetchHead(p.id),

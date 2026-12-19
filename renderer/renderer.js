@@ -392,6 +392,51 @@ function compteMsg(el, text, kind) {
 }
 let profileLoaded = false;
 let currentVariant = 'classic';
+// Construit tête (face) + corps (vue de face) à partir du VRAI skin Mojang (data URL), au canvas.
+// Garantit un aperçu exact et INSTANTANÉ après un changement de skin (les proxies crafthead/mc-heads
+// cachent l'ancien). Renvoie { head, body } en data: URL, ou null si skin absent/format legacy 64x32.
+function buildSkinPreviews(skinDataUrl, variant) {
+  return new Promise((resolve) => {
+    if (!skinDataUrl) { resolve(null); return; }
+    const img = new Image();
+    img.onload = () => {
+      try {
+        if (img.width < 64 || img.height < 64) { resolve(null); return; } // legacy/inattendu -> repli
+        const aw = variant === 'slim' ? 3 : 4; // largeur de bras
+        // Tête : face (8,8) + calque chapeau (40,8), agrandie.
+        const hs = 8, hc = document.createElement('canvas');
+        hc.width = 8 * hs; hc.height = 8 * hs;
+        const hx = hc.getContext('2d'); hx.imageSmoothingEnabled = false;
+        hx.drawImage(img, 8, 8, 8, 8, 0, 0, 8 * hs, 8 * hs);
+        hx.drawImage(img, 40, 8, 8, 8, 0, 0, 8 * hs, 8 * hs);
+        // Corps de face : base + calques (chapeau/veste/manches/pantalon).
+        const S = 12, W = 16, H = 32;
+        const bc = document.createElement('canvas');
+        bc.width = W * S; bc.height = H * S;
+        const bx = bc.getContext('2d'); bx.imageSmoothingEnabled = false;
+        const d = (sx, sy, sw, sh, dx, dy) => bx.drawImage(img, sx, sy, sw, sh, dx * S, dy * S, sw * S, sh * S);
+        // Base
+        d(8, 8, 8, 8, 4, 0);          // tête
+        d(20, 20, 8, 12, 4, 8);       // torse
+        d(44, 20, aw, 12, 4 - aw, 8); // bras droit (gauche de l'image)
+        d(36, 52, aw, 12, 12, 8);     // bras gauche
+        d(4, 20, 4, 12, 4, 20);       // jambe droite
+        d(20, 52, 4, 12, 8, 20);      // jambe gauche
+        // Calques (2e couche)
+        d(40, 8, 8, 8, 4, 0);         // chapeau
+        d(20, 36, 8, 12, 4, 8);       // veste
+        d(44, 36, aw, 12, 4 - aw, 8); // manche droite
+        d(52, 52, aw, 12, 12, 8);     // manche gauche
+        d(4, 36, 4, 12, 4, 20);       // pantalon droit
+        d(4, 52, 4, 12, 8, 20);       // pantalon gauche
+        resolve({ head: hc.toDataURL('image/png'), body: bc.toDataURL('image/png') });
+      } catch { resolve(null); }
+    };
+    img.onerror = () => resolve(null);
+    img.src = skinDataUrl;
+  });
+}
+
 async function loadProfile(force) {
   const show = connected || !!window.__PREVIEW__;
   if (compteGuest) compteGuest.hidden = show;
@@ -403,9 +448,14 @@ async function loadProfile(force) {
     profileLoaded = true;
     if (compteName) compteName.textContent = p.name || currentName || '—';
     // Images en data: URL (fournies par main.js) pour respecter la CSP (pas d'URL externe).
-    const head = p.head || (headImg && headImg.src) || '';
+    // On rend tête/corps depuis le VRAI skin Mojang (à jour instantanément) ; repli proxy sinon.
+    const previews = await buildSkinPreviews(p.skin, p.variant);
+    const head = (previews && previews.head) || p.head || (headImg && headImg.src) || '';
+    const body = (previews && previews.body) || p.body || '';
     if (compteHead) { if (head) compteHead.src = head; else compteHead.removeAttribute('src'); }
-    if (compteSkin) { if (p.body) compteSkin.src = p.body; else compteSkin.removeAttribute('src'); }
+    if (compteSkin) { if (body) compteSkin.src = body; else compteSkin.removeAttribute('src'); }
+    // Pastille du compte (en haut) : on la rafraîchit aussi, sinon elle garde l'ancienne tête.
+    if (headImg && head) { headImg.src = head; headImg.hidden = false; }
     currentVariant = p.variant === 'slim' ? 'slim' : 'classic'; // conservé pour l'upload
     renderCapes(Array.isArray(p.capes) ? p.capes : []);
     compteMsg(skinMsg, '', '');
