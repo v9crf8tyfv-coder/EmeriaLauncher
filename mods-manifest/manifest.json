@@ -338,7 +338,7 @@
     {
       "name": "emeriacore-1.0.0.jar",
       "url": "https://github.com/v9crf8tyfv-coder/EmeriaLauncher/releases/download/mods/emeriacore-1.0.0.jar",
-      "sha256": "82c23c57c7a9fdb1546bfdb304fa01a8465257c41625bf79acf57e623024796f"
+      "sha256": "35ae72b6e2b545ab14fb409a66a9d8fa96b43ae9c553d741b47c45bed2908398"
     },
     {
       "name": "collective-1.21.1-8.86.jar",
@@ -366,6 +366,11 @@
       "sha256": "df2dd3a3e75f2dbf56baf9bdb6cc0007f9c0efb0f2b2067f047ddf98ea1b49d8",
       "size": 330355,
       "url": "https://github.com/v9crf8tyfv-coder/EmeriaLauncher/releases/download/mods/bookshelf-fabric-1.21.1-21.1.81.jar"
+    },
+    {
+      "name": "webgui-fabric-2.10.0+mc1.21.1.jar",
+      "url": "https://github.com/v9crf8tyfv-coder/EmeriaLauncher/releases/download/mods/webgui-fabric-2.10.0%2Bmc1.21.1.jar",
+      "sha256": "9e0aa13f0aded0a02d204d47fbdc2c687a9cb771cd50a3a398069e140b03d5a8"
     }
   ],
   "resourcepacks": [
