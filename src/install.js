@@ -158,7 +158,7 @@ async function syncModsFromManifest(root, onProgress) {
 }
 
 /** Endpoint panel : renvoie les pseudos Axiom = staff Responsable+ (auto) ∪ ajouts manuels. */
-const AXIOM_PANEL_URL = 'https://x-o-web.vercel.app/api/launcher/axiom';
+const AXIOM_PANEL_URL = 'https://xo-panel-web-g7on.onrender.com/api/launcher/axiom';
 
 /**
  * Liste des pseudos autorisés à Axiom (staff build), en minuscules. null si indispo.
