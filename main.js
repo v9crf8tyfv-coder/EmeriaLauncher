@@ -254,22 +254,10 @@ function createWindow() {
   });
   mainWindow.setMenuBarVisibility(false);
   mainWindow.loadFile(path.join(__dirname, 'renderer', 'index.html'));
-  // « Garder en arrière-plan » : à la fermeture, on cache la fenêtre au lieu de quitter.
-  // Restauration : tray (Windows/Linux) ou clic sur l'icône du Dock (macOS, via 'activate').
-  mainWindow.on('close', (e) => {
-    if (isQuiting) return;
-    if (!store.get('keepBackground', false)) return;
-    // Mode arrière-plan : il FAUT un moyen visible de rouvrir/quitter (tray Win/Linux, Dock macOS).
-    // Sinon on cachait la fenêtre sans aucune icône -> processus fantôme fermable seulement via le
-    // gestionnaire des tâches (le bug signalé). Pas de tray possible => on quitte normalement.
-    if (process.platform !== 'darwin') {
-      createTray();          // (ré)assure l'icône barre système
-      if (!tray) return;     // tray impossible -> on NE cache PAS : fermeture normale
-      notifyBackgroundOnce();
-    }
-    e.preventDefault();
-    mainWindow.hide();
-  });
+  // Fermeture = on QUITTE vraiment. (Avant : un mode « arrière-plan » cachait la fenêtre, ce qui
+  // laissait un process suspendu « en veille » dans le gestionnaire des tâches et empilait une
+  // nouvelle instance à chaque relancement. On ferme proprement pour de bon.)
+  mainWindow.on('close', () => { isQuiting = true; });
 }
 
 // Prévient UNE fois (par session) que le launcher reste dans la barre système, pour que le joueur
@@ -321,10 +309,12 @@ if (!gotSingleInstanceLock) {
 }
 
 app.whenReady().then(() => {
+  // 2e instance : le verrou n'a pas été obtenu -> app.quit() est déjà demandé. On ne crée AUCUNE
+  // fenêtre ici (sinon une 2e fenêtre s'ouvrait avant que le quit n'agisse = le bug d'empilement).
+  if (!gotSingleInstanceLock) return;
   logger.init();
   logger.log('launcher start', app.getVersion());
   createWindow();
-  createTray(); // barre système Windows
   discordRpc.start(DISCORD_APP_ID); // « Joue à EmeriaMC » sur Discord (Rich Presence)
   if (app.isPackaged) setupAutoUpdate(); // auto-update seulement en version installée
   void refreshAxiomAllowed(); // met à jour la liste Axiom depuis le manifeste (panel)
