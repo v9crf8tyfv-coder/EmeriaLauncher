@@ -925,6 +925,29 @@ input[type='range'] {
 .compte-msg.ok { color: #4bd6a0; }
 .compte-msg.err { color: #ff6b6b; }
 
+/* --- Historique : anciens skins (clic = remettre) --- */
+.skin-history { margin-top: 4px; }
+.skin-history-label { font-size: 12px; font-weight: 600; color: var(--txt); margin-bottom: 8px; }
+.skin-history-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.skin-slot {
+  position: relative; width: 48px; height: 48px; flex: none;
+  border-radius: 9px; border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.04);
+  display: flex; align-items: center; justify-content: center;
+  padding: 0; overflow: hidden;
+}
+button.skin-slot { cursor: pointer; transition: border-color .15s; }
+button.skin-slot:hover { border-color: rgba(124, 92, 255, 0.6); }
+.skin-slot.recent { border-color: rgba(124, 92, 255, 0.6); }
+.skin-slot img { width: 40px; height: 40px; image-rendering: pixelated; }
+.skin-slot.empty { border-style: dashed; border-color: rgba(255, 255, 255, 0.14); }
+.skin-slot.empty span { font-size: 20px; font-weight: 700; color: #5a5570; line-height: 1; }
+.skin-recent-badge {
+  position: absolute; top: -1px; right: -1px;
+  background: var(--accent); color: #fff; font-size: 8px; font-weight: 700;
+  padding: 1px 4px; border-bottom-left-radius: 6px; letter-spacing: .3px;
+}
+
 /* --- Capes : tuiles visuelles (aperçu du devant de la cape) --- */
 .cape-grid { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
 .cape-tile {

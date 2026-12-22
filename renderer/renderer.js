@@ -459,6 +459,7 @@ async function loadProfile(force) {
     currentVariant = p.variant === 'slim' ? 'slim' : 'classic'; // conservé pour l'upload
     renderCapes(Array.isArray(p.capes) ? p.capes : []);
     compteMsg(skinMsg, '', '');
+    renderSkinHistory();
   } catch (e) {
     compteMsg(skinMsg, 'Profil indisponible : ' + (e && e.message ? e.message : e), 'err');
   }
@@ -507,6 +508,74 @@ async function applyCape(id, tileEl) {
     compteMsg(capeMsg, (e && e.message) ? e.message : String(e), 'err');
   }
 }
+// --- Historique des anciens skins (stocké en local, par compte) ---
+const SKIN_HISTORY_SLOTS = 6;  // cases affichées
+const SKIN_HISTORY_KEEP = 8;   // skins mémorisés max
+const skinHistoryEl = document.getElementById('skin-history');
+const skinHistoryGrid = document.getElementById('skin-history-grid');
+
+function skinHistKey() { return 'emeria_skin_history_' + (currentName || 'default'); }
+function loadSkinHistory() {
+  try { const l = JSON.parse(localStorage.getItem(skinHistKey()) || '[]'); return Array.isArray(l) ? l : []; }
+  catch { return []; }
+}
+function saveSkinHistory(list) {
+  try { localStorage.setItem(skinHistKey(), JSON.stringify(list.slice(0, SKIN_HISTORY_KEEP))); } catch {}
+}
+// Ajoute (ou remonte en tête) un skin dans l'historique, avec sa tête pré-calculée.
+async function addSkinToHistory(skinDataUrl, variant) {
+  if (!skinDataUrl) return;
+  let list = loadSkinHistory().filter((e) => e && e.skin !== skinDataUrl);
+  let head = '';
+  try { const p = await buildSkinPreviews(skinDataUrl, variant); head = (p && p.head) || ''; } catch {}
+  list.unshift({ skin: skinDataUrl, variant: variant === 'slim' ? 'slim' : 'classic', head, ts: Date.now() });
+  saveSkinHistory(list);
+  renderSkinHistory();
+}
+function renderSkinHistory() {
+  if (!skinHistoryGrid) return;
+  if (skinHistoryEl) skinHistoryEl.hidden = false; // toujours visible (cases "?")
+  const list = loadSkinHistory();
+  skinHistoryGrid.innerHTML = '';
+  for (let i = 0; i < SKIN_HISTORY_SLOTS; i++) {
+    const e = list[i];
+    if (e) {
+      const b = document.createElement('button');
+      b.className = 'skin-slot' + (i === 0 ? ' recent' : '');
+      b.title = 'Remettre ce skin';
+      const im = document.createElement('img');
+      im.src = e.head || e.skin; im.alt = '';
+      b.appendChild(im);
+      if (i === 0) {
+        const badge = document.createElement('span');
+        badge.className = 'skin-recent-badge'; badge.textContent = 'RÉCENT';
+        b.appendChild(badge);
+      }
+      b.addEventListener('click', () => reapplySkin(e));
+      skinHistoryGrid.appendChild(b);
+    } else {
+      const d = document.createElement('div');
+      d.className = 'skin-slot empty'; d.title = 'Vide';
+      d.innerHTML = '<span>?</span>';
+      skinHistoryGrid.appendChild(d);
+    }
+  }
+}
+// Clic sur une tête : remet ce skin directement (pas de confirmation).
+async function reapplySkin(entry) {
+  if (!entry || !entry.skin) return;
+  compteMsg(skinMsg, 'Envoi du skin…', '');
+  try {
+    await window.api.setSkin(entry.skin, entry.variant || 'classic');
+    await addSkinToHistory(entry.skin, entry.variant || 'classic'); // remonte en tête
+    compteMsg(skinMsg, 'Skin remis. Relance le jeu pour le voir.', 'ok');
+    profileLoaded = false;
+    loadProfile(true);
+  } catch (e) {
+    compteMsg(skinMsg, (e && e.message) ? e.message : String(e), 'err');
+  }
+}
+
 if (compteSkinBtn) compteSkinBtn.addEventListener('click', () => compteSkinFile && compteSkinFile.click());
 if (compteSkinFile) compteSkinFile.addEventListener('change', async () => {
   const f = compteSkinFile.files && compteSkinFile.files[0];
@@ -521,6 +590,7 @@ if (compteSkinFile) compteSkinFile.addEventListener('change', async () => {
       fr.readAsDataURL(f);
     });
     await window.api.setSkin(dataUrl, variant);
+    await addSkinToHistory(dataUrl, variant);
     compteMsg(skinMsg, 'Skin changé. Relance le jeu pour le voir.', 'ok');
     profileLoaded = false;
     loadProfile(true);
