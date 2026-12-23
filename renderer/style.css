@@ -938,15 +938,9 @@ input[type='range'] {
 }
 button.skin-slot { cursor: pointer; transition: border-color .15s; }
 button.skin-slot:hover { border-color: rgba(124, 92, 255, 0.6); }
-.skin-slot.recent { border-color: rgba(124, 92, 255, 0.6); }
-.skin-slot img { width: 40px; height: 40px; image-rendering: pixelated; }
+.skin-slot img { width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
 .skin-slot.empty { border-style: dashed; border-color: rgba(255, 255, 255, 0.14); }
 .skin-slot.empty span { font-size: 20px; font-weight: 700; color: #5a5570; line-height: 1; }
-.skin-recent-badge {
-  position: absolute; top: -1px; right: -1px;
-  background: var(--accent); color: #fff; font-size: 8px; font-weight: 700;
-  padding: 1px 4px; border-bottom-left-radius: 6px; letter-spacing: .3px;
-}
 
 /* --- Capes : tuiles visuelles (aperçu du devant de la cape) --- */
 .cape-grid { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }

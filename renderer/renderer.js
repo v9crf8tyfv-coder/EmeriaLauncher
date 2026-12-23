@@ -541,16 +541,11 @@ function renderSkinHistory() {
     const e = list[i];
     if (e) {
       const b = document.createElement('button');
-      b.className = 'skin-slot' + (i === 0 ? ' recent' : '');
+      b.className = 'skin-slot';
       b.title = 'Remettre ce skin';
       const im = document.createElement('img');
       im.src = e.head || e.skin; im.alt = '';
       b.appendChild(im);
-      if (i === 0) {
-        const badge = document.createElement('span');
-        badge.className = 'skin-recent-badge'; badge.textContent = 'RÉCENT';
-        b.appendChild(badge);
-      }
       b.addEventListener('click', () => reapplySkin(e));
       skinHistoryGrid.appendChild(b);
     } else {
