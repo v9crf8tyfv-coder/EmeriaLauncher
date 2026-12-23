@@ -15,7 +15,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest, ubuntu-latest]
+        # macos-13 = runner Intel x64, disponible quasi tout le temps.
+        # macos-latest (arm64) est saturé cote GitHub, "capacity constraints".
+        # Le .app x64 tourne sur tous les Mac, Apple Silicon via Rosetta.
+        os: [macos-13, windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
