@@ -47,6 +47,7 @@ const {
 const { ensureJava } = require('./src/java');
 const store = require('./src/store');
 const logger = require('./src/logger');
+const trace = require('./src/launchTrace');
 const content = require('./src/content');
 const discordRpc = require('./src/discordRpc');
 const DISCORD_APP_ID = '1547631011469463603';
@@ -813,7 +814,11 @@ ipcMain.handle('launch', async () => {
     ? recommendedRamGB()
     : Math.min(store.get('ram', 4), maxRamGB());
   logger.log('launch start ram=' + ram + (store.get('ramAuto', true) ? ' (auto)' : ''));
+  // Traceur "État du lancement" : chronomètre chaque étape + jalons en jeu (onglet Diagnostic).
+  trace.setEmitter((r) => send('launch-trace', r));
+  trace.start({ ram, user: mcToken?.name || 'inconnu' });
 
+  trace.phase('Java, vérification et téléchargement');
   send('status', 'Vérification de Java…');
   const javaPath = await ensureJava((m) => {
     logger.log(m);
@@ -821,40 +826,58 @@ ipcMain.handle('launch', async () => {
   });
   logger.log('java=' + javaPath);
 
+  trace.phase('Installation de Fabric');
   send('status', 'Installation de Fabric…');
   const versionId = await installFabric(MC_ROOT, MC_VERSION);
 
+  trace.phase('Mods du manifeste');
   send('status', 'Vérification des mods…');
   const bundled = path.join(__dirname, 'content');
   // Mods téléchargés depuis le manifeste : seuls les mods modifiés sont récupérés.
-  await syncModsFromManifest(MC_ROOT, (name) => send('status', 'Téléchargement du mod : ' + name));
+  let nMods = 0;
+  await syncModsFromManifest(MC_ROOT, (name) => { nMods++; send('status', 'Téléchargement du mod : ' + name); });
+  trace.detail(nMods ? (nMods + ' mods téléchargés') : 'déjà à jour');
+
+  trace.phase('Configs et resourcepacks');
   installConfigs(bundled, MC_ROOT);
-  await syncResourcepacksFromManifest(MC_ROOT, (name) => send('status', 'Téléchargement du pack : ' + name));
+  let nPacks = 0;
+  await syncResourcepacksFromManifest(MC_ROOT, (name) => { nPacks++; send('status', 'Téléchargement du pack : ' + name); });
+  trace.detail(nPacks ? (nPacks + ' packs téléchargés') : 'déjà à jour');
   // Badges de grade : forcé actif à chaque lancement (réactivé si le joueur l'a retiré).
   ensureResourcePackEnabled(MC_ROOT, 'EmeriaBadges.zip');
   // Pancarte Emeria : modèle 3D de l'item (custom_model_data) — forcé actif à chaque lancement.
   ensureResourcePackEnabled(MC_ROOT, 'EmeriaPancarte.zip');
   // Ordre imposé : EmeriaItems au-dessus (sinon la Pancarte écrase ses items -> papier nu).
   enforceEmeriaPackOrder(MC_ROOT);
+
+  trace.phase('Mods optionnels');
   // Mods optionnels togglables (Axiom legacy + Build + Com) : installés seulement si la
   // catégorie est autorisée pour ce compte ET que le joueur les a activés (case cochée).
   await refreshOptionalList(); // s'assure que l'UI reflète le manifeste au prochain getState
-  await setOptionalInstalled(MC_ROOT, wantOptional, (label) =>
-    send('status', 'Téléchargement du mod : ' + label),
-  );
+  let nOpt = 0;
+  await setOptionalInstalled(MC_ROOT, wantOptional, (label) => {
+    nOpt++;
+    send('status', 'Téléchargement du mod : ' + label);
+  });
+  trace.detail(nOpt ? (nOpt + ' mods optionnels') : 'rien à faire');
   setShaderEnabled(MC_ROOT, store.get('shaderEnabled', true)); // toggle shaders
   logger.log('mods synced');
 
+  trace.phase('Réparation du runtime WebGUI');
   // Nettoie un moteur WebGUI à moitié téléchargé (évite les lancements bloqués / web GUI morte).
   repairWmcRuntime();
 
+  trace.phase('Téléchargement du jeu et lancement de la JVM');
   send('status', 'Téléchargement du jeu…');
   const launcher = new Client();
-  launcher.on('debug', (m) => logger.log('mclc', String(m)));
-  launcher.on('data', (m) => logger.log('mclc', String(m)));
-  launcher.on('progress', (p) => send('progress', p));
+  launcher.on('debug', (m) => { logger.log('mclc', String(m)); trace.scan(String(m)); });
+  launcher.on('data', (m) => { logger.log('mclc', String(m)); trace.scan(String(m)); });
+  launcher.on('progress', (p) => { trace.mclc(p && p.type); send('progress', p); });
   launcher.on('close', (code) => {
     logger.log('game closed code=' + code);
+    // Si la trace du lancement n'était pas encore close (jalon "en jeu" jamais vu), on la clôt ici.
+    const tr = trace.report();
+    if (tr && !tr.done) trace.end(code === 0, code === 0 ? 'jeu fermé' : ('jeu fermé, code ' + code));
     gameRunning = false; // partie terminée -> on peut relancer
     stopPresenceWatch();
     // Jeu fermé -> on remet le launcher au premier plan
@@ -883,6 +906,15 @@ ipcMain.handle('launch', async () => {
     customArgs: (canUseCom() && store.get('comEnabled', true)) ? ['-Demeriacore.cam=true'] : [],
   });
   logger.log('launch spawned');
+  trace.mark('JVM lancée, la fenêtre va apparaître');
+  // Dernière étape : le chargement SE PASSE DANS LE JEU (ressources, serveur, moteur WebGUI ~200 Mo).
+  // On la chronomètre via les jalons détectés dans la sortie du jeu ; clôture au jalon "en jeu",
+  // sinon filet de sécurité à +5 min (évite une trace qui ne se termine jamais).
+  trace.phase('Chargement en jeu');
+  setTimeout(() => {
+    const tr = trace.report();
+    if (tr && !tr.done) trace.end(true, 'fin estimée, chargement en jeu toujours en cours à 5 min');
+  }, 5 * 60 * 1000);
   discordRpc.onInGame(); // « En jeu » sur Discord
   startPresenceWatch();  // suit le vanish en jeu -> masque le statut Discord quand le staff est vanish
   send('status', 'Jeu en cours 🎮');
@@ -893,7 +925,17 @@ ipcMain.handle('launch', async () => {
   }, 3000);
   return true;
   } catch (e) {
+    const tr = trace.report();
+    if (tr && !tr.done) trace.end(false, e); // échec -> rapport "ÉCHEC" avec l'étape bloquante
     gameRunning = false; // échec du lancement -> on libère le verrou pour pouvoir réessayer
     throw e;
   }
+});
+
+// ---- État du lancement (onglet Diagnostic) ----
+ipcMain.handle('getLaunchReport', () => trace.report());
+ipcMain.handle('openLaunchReport', () => {
+  const f = trace.reportFile();
+  if (fs.existsSync(f)) { shell.showItemInFolder(f); return 'reveal'; }
+  return 'none';
 });

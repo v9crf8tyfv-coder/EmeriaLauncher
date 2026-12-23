@@ -49,6 +49,9 @@ jobs:
   # 2) UN SEUL job rassemble tout et publie la release (impossible d'avoir un conflit).
   release:
     needs: build
+    # Publie même si un OS (souvent le runner macOS, instable) n'a pas pu builder :
+    # Windows et Linux partent quand même, le DMG mac peut être ajouté à la main ensuite.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     permissions:
       contents: write

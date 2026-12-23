@@ -24,6 +24,8 @@ contextBridge.exposeInMainWorld('api', {
   downloadUpdate: () => ipcRenderer.invoke('downloadUpdate'),
   copyIp: () => ipcRenderer.invoke('copyIp'),
   sendLogs: () => ipcRenderer.invoke('sendLogs'),
+  getLaunchReport: () => ipcRenderer.invoke('getLaunchReport'),
+  openLaunchReport: () => ipcRenderer.invoke('openLaunchReport'),
   getVersion: () => ipcRenderer.invoke('getVersion'),
   // événements
   onSession: (cb) => ipcRenderer.on('session', (_e, d) => cb(d)),
@@ -33,4 +35,5 @@ contextBridge.exposeInMainWorld('api', {
   onClosed: (cb) => ipcRenderer.on('closed', (_e, d) => cb(d)),
   onUpdate: (cb) => ipcRenderer.on('update', (_e, d) => cb(d)),
   onUpdateInfo: (cb) => ipcRenderer.on('updateInfo', (_e, d) => cb(d)),
+  onLaunchTrace: (cb) => ipcRenderer.on('launch-trace', (_e, d) => cb(d)),
 });

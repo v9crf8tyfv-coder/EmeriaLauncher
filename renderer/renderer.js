@@ -33,7 +33,8 @@ if (!window.api) {
     getVersion: async () => '0.3.4', login: async () => ({ name: 'Xtazzking' }), logout: async () => {},
     launch: async () => {}, downloadUpdate: noop,
     onSession: noop, onUpdateButton: noop, onStatus: noop, onProgress: noop,
-    onClosed: noop, onUpdate: noop, onUpdateInfo: noop,
+    onClosed: noop, onUpdate: noop, onUpdateInfo: noop, onLaunchTrace: noop,
+    getLaunchReport: async () => null, openLaunchReport: async () => 'none',
   };
   window.__PREVIEW__ = true;
 }
@@ -378,6 +379,60 @@ if (dockToggle) dockToggle.addEventListener('change', () => window.api.setBackgr
 // Diagnostique : ouvrir le dossier de jeu / voir les logs
 if (openGameBtn) openGameBtn.addEventListener('click', () => window.api.openGameFolder());
 if (openLogsBtn) openLogsBtn.addEventListener('click', () => window.api.openLogs());
+
+// ---- État du lancement (timeline chronométrée) ----
+const lsBox = document.getElementById('launch-state');
+const openReportBtn = document.getElementById('open-launch-report');
+let lastTrace = null;
+function lsEsc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+}
+function lsFmt(ms) {
+  if (ms == null || isNaN(ms)) return '—';
+  if (ms < 1000) return Math.round(ms) + ' ms';
+  const s = ms / 1000;
+  if (s < 60) return (Math.round(s * 10) / 10) + ' s';
+  const m = Math.floor(s / 60);
+  return m + ' min ' + Math.round(s - m * 60) + ' s';
+}
+function renderLaunchState(r) {
+  if (!lsBox) return;
+  lastTrace = r || null;
+  if (!r || (!r.phases && !r.open)) {
+    lsBox.innerHTML = '<div class="ls-empty">Lance une fois</div>';
+    return;
+  }
+  const phases = (r.phases || []).map((p) => ({ name: p.name, ms: p.ms, detail: p.detail }));
+  if (r.open) phases.push({ name: r.open.name, ms: Date.now() - r.open.t, detail: r.open.detail, running: true });
+  const totalMs = r.done ? r.totalMs : (Date.now() - r.t0);
+  const maxMs = Math.max(1, ...phases.map((p) => p.ms || 0));
+  const state = r.done ? (r.ok ? 'ok' : 'ko') : 'run';
+  const stateTxt = r.done ? (r.ok ? 'OK' : 'ÉCHEC') : 'en cours…';
+  let h = '';
+  h += `<div class="ls-head"><span class="ls-total">${r.done ? 'Temps total' : 'En cours'} : <b>${lsFmt(totalMs)}</b></span>`;
+  h += `<span class="ls-res ${state}">${stateTxt}</span></div>`;
+  if (r.error) h += `<div class="ls-err">${lsEsc(r.error)}</div>`;
+  const rows = phases.slice().sort((a, b) => (b.ms || 0) - (a.ms || 0));
+  for (const p of rows) {
+    const w = Math.max(2, Math.round(((p.ms || 0) / maxMs) * 100));
+    const share = totalMs ? Math.round(((p.ms || 0) / totalMs) * 100) : 0;
+    h += `<div class="ls-row${p.running ? ' run' : ''}">`
+      + `<div class="ls-top"><span class="ls-lbl">${lsEsc(p.name)}</span>`
+      + `<span class="ls-ms">${lsFmt(p.ms)}${share ? ` · ${share}%` : ''}</span></div>`
+      + `<div class="ls-bar"><span style="width:${w}%"></span></div></div>`;
+  }
+  lsBox.innerHTML = h;
+}
+if (openReportBtn) openReportBtn.addEventListener('click', async () => {
+  const res = await window.api.openLaunchReport();
+  if (res === 'none') openReportBtn.textContent = 'Lance une fois';
+  setTimeout(() => { openReportBtn.textContent = 'Voir le rapport'; }, 2500);
+});
+window.api.onLaunchTrace((r) => renderLaunchState(r));
+// Rafraîchit le temps écoulé de l'étape en cours (sans spammer l'IPC).
+setInterval(() => { if (lastTrace && !lastTrace.done) renderLaunchState(lastTrace); }, 1000);
+// État au chargement (dernier lancement connu).
+window.api.getLaunchReport().then((r) => renderLaunchState(r)).catch(() => {});
 // À propos : liens externes (navigateur système)
 document.querySelectorAll('.set-btn[data-link]').forEach((b) => {
   b.addEventListener('click', () => window.api.openLink && window.api.openLink(b.dataset.link));
