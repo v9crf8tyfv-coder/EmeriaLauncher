@@ -1,6 +1,10 @@
 name: Build Launcher
 
-# Se déclenche quand tu pousses un tag de version (ex : v0.1.0), ou à la main
+# Se déclenche quand tu pousses un tag de version (ex : v0.1.0), ou à la main.
+# ATTENTION securite : le build mac tourne sur un runner self-hosted (le MacBook).
+# On NE met PAS de declencheur pull_request, sinon une PR venue d'un fork pourrait
+# faire tourner du code sur le Mac. Tags + lancement manuel uniquement = seul le
+# proprietaire declenche.
 on:
   push:
     tags: ['v*']
@@ -10,15 +14,12 @@ permissions:
   contents: write # requis pour publier la Release
 
 jobs:
-  # 1) Chaque OS BUILD son installeur SANS publier (donc aucune course pour créer la release).
+  # 1) Windows + Linux : runners GitHub hebergés (fiables, rapides).
   build:
     strategy:
       fail-fast: false
       matrix:
-        # macos-13 = runner Intel x64, disponible quasi tout le temps.
-        # macos-latest (arm64) est saturé cote GitHub, "capacity constraints".
-        # Le .app x64 tourne sur tous les Mac, Apple Silicon via Rosetta.
-        os: [macos-13, windows-latest, ubuntu-latest]
+        os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -32,9 +33,6 @@ jobs:
 
       - name: Builder (sans publier)
         run: npx electron-builder --publish never
-        env:
-          # Pas de certificat de signature -> on désactive la signature auto (macOS)
-          CSC_IDENTITY_AUTO_DISCOVERY: false
 
       - name: Récupérer les fichiers construits
         uses: actions/upload-artifact@v4
@@ -43,18 +41,47 @@ jobs:
           if-no-files-found: ignore
           path: |
             dist/*.exe
-            dist/*.dmg
-            dist/*.zip
             dist/*.AppImage
             dist/*.yml
             dist/*.blockmap
 
+  # 1 bis) macOS : runner SELF-HOSTED sur le MacBook (les runners mac de GitHub
+  # sont trop souvent saturés). Build en x64 -> tourne sur tous les Mac, Apple
+  # Silicon via Rosetta. L'upload de l'artefact reste automatique (jeton Actions).
+  build-mac:
+    runs-on: [self-hosted, macOS]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Installer les dépendances
+        run: npm ci
+
+      - name: Builder le mac (sans publier)
+        run: npx electron-builder --mac --x64 --publish never
+        env:
+          # Pas de certificat de signature -> on désactive la signature auto (macOS)
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+
+      - name: Récupérer les fichiers mac construits
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-mac
+          if-no-files-found: ignore
+          path: |
+            dist/*.dmg
+            dist/*.zip
+            dist/latest-mac.yml
+            dist/*.blockmap
+
   # 2) UN SEUL job rassemble tout et publie la release (impossible d'avoir un conflit).
-  # Publication qui NE BLOQUE PAS : Windows et Linux partent même si le runner mac
-  # de GitHub est saturé (arm64 ET Intel le sont en période de fête). Le build mac
-  # est alors construit en LOCAL sur le MacBook et ajouté à la même release.
+  # if: !cancelled() -> Windows et Linux partent même si le mac n'a pas pu builder
+  # (MacBook éteint par ex.). Le mac s'ajoute à la même release dès qu'il est dispo.
   release:
-    needs: build
+    needs: [build, build-mac]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     permissions:
