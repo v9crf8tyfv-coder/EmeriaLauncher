@@ -50,11 +50,12 @@ jobs:
             dist/*.blockmap
 
   # 2) UN SEUL job rassemble tout et publie la release (impossible d'avoir un conflit).
-  # Publication COMME AVANT : la release ne sort que si les 3 OS ont buildé (sinon rien,
-  # pas de release partielle). Le seul contournement gardé = le runner mac Intel macos-13 ci-dessus,
-  # car c'est l'arm64 qui est saturé côté GitHub.
+  # Publication qui NE BLOQUE PAS : Windows et Linux partent même si le runner mac
+  # de GitHub est saturé (arm64 ET Intel le sont en période de fête). Le build mac
+  # est alors construit en LOCAL sur le MacBook et ajouté à la même release.
   release:
     needs: build
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
