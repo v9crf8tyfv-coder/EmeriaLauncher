@@ -399,9 +399,11 @@ function renderLaunchState(r) {
   if (!lsBox) return;
   lastTrace = r || null;
   if (!r || (!r.phases && !r.open)) {
-    lsBox.innerHTML = '<div class="ls-empty">Lance une fois</div>';
+    lsBox.innerHTML = '';
+    lsBox.style.display = 'none';
     return;
   }
+  lsBox.style.display = '';
   const phases = (r.phases || []).map((p) => ({ name: p.name, ms: p.ms, detail: p.detail }));
   if (r.open) phases.push({ name: r.open.name, ms: Date.now() - r.open.t, detail: r.open.detail, running: true });
   const totalMs = r.done ? r.totalMs : (Date.now() - r.t0);
@@ -425,7 +427,7 @@ function renderLaunchState(r) {
 }
 if (openReportBtn) openReportBtn.addEventListener('click', async () => {
   const res = await window.api.openLaunchReport();
-  if (res === 'none') openReportBtn.textContent = 'Lance une fois';
+  if (res === 'none') openReportBtn.textContent = 'Aucun rapport';
   setTimeout(() => { openReportBtn.textContent = 'Voir le rapport'; }, 2500);
 });
 window.api.onLaunchTrace((r) => renderLaunchState(r));
